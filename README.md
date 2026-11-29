@@ -153,4 +153,5 @@ Exemple limba output:
 
 If this project helps you, you can support development:
 
+- [![Revolut](https://img.shields.io/badge/Revolut-Donează-0075EB?style=for-the-badge&logo=revolut&logoColor=white)](https://revolut.me/alecss12)
 - GitHub Sponsors: [github.com/sponsors/alecssdeveloper1](https://github.com/sponsors/alecssdeveloper1)
