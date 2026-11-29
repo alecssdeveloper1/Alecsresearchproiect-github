@@ -8,6 +8,11 @@
 
 ![typing](https://readme-typing-svg.herokuapp.com?font=Fira+Code&duration=2800&pause=600&color=7B61FF&width=900&lines=Discover+real+GitHub+ideas%2C+skip+spam;Score+projects+with+Claude%2C+Gemini%2C+or+Grok;Build+a+clean+digest+for+your+next+pet+project)
 
+[![Security](https://img.shields.io/badge/Security-Prompt%20Injection%20Defense-F43F5E?style=for-the-badge)](#security)
+[![Cost Control](https://img.shields.io/badge/Cost-Control%20Built%20In-0EA5E9?style=for-the-badge)](#usage)
+[![Output](https://img.shields.io/badge/Output-SQLite%20%2B%20Markdown-22C55E?style=for-the-badge)](#usage)
+[![Language](https://img.shields.io/badge/Language-EN%20%7C%20RO-F59E0B?style=for-the-badge)](#usage)
+
 ---
 
 ## English
@@ -146,12 +151,15 @@ Exemple limba output:
 
 ## Contact
 
-- GitHub: [@alecssdeveloper1](https://github.com/alecssdeveloper1)
-- Email: [alecssdeveloper@gmail.com](mailto:alecssdeveloper@gmail.com)
+[![WhatsApp](https://img.shields.io/badge/WhatsApp-+40_732_159_658-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://wa.me/40732159658)
+[![Telegram](https://img.shields.io/badge/Telegram-@alecss12-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/alecss12)
+[![GitHub](https://img.shields.io/badge/GitHub-@alecssdeveloper1-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/alecssdeveloper1)
+[![Email](https://img.shields.io/badge/Email-alecssdeveloper@gmail.com-EA4335?style=for-the-badge&logo=gmail&logoColor=white)](mailto:alecssdeveloper@gmail.com)
 
 ## Donate
 
 If this project helps you, you can support development:
 
+[![Wise](https://img.shields.io/badge/Wise-Donează-9FE870?style=for-the-badge&logo=wise&logoColor=black)](https://wise.com/pay/me/alexandrup104)
 - [![Revolut](https://img.shields.io/badge/Revolut-Donează-0075EB?style=for-the-badge&logo=revolut&logoColor=white)](https://revolut.me/alecss12)
 - GitHub Sponsors: [github.com/sponsors/alecssdeveloper1](https://github.com/sponsors/alecssdeveloper1)
