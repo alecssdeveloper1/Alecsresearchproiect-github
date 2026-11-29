@@ -104,8 +104,7 @@ signs (installers for paid software, obfuscated downloads), vaporware.
 - If the README does not say enough, write "недостаточно данных" in that \
 field and set confidence to low. Do not invent features.
 
-Language: every free-text field must be written in Russian, even when \
-the README is in English or Chinese. Keep each field short.\
+Keep each field short.\
 """
 
 
@@ -113,8 +112,14 @@ def _neutralize(text: str) -> str:
     return _DELIMITER.sub(lambda m: m.group(0).replace("<", "‹"), text)
 
 
+def _language_directive(lang: str) -> str:
+    if lang == "ro":
+        return "Toate campurile text trebuie scrise in romana."
+    return "All free-text fields must be written in English."
+
+
 def build_user_message(repo: Repo, readme: str, releases: int, readme_truncated: bool,
-                       hidden_chars: int) -> str:
+                       hidden_chars: int, lang: str = "en") -> str:
     meta = {
         "full_name": repo.full_name,
         "description": repo.description,
@@ -139,15 +144,15 @@ def build_user_message(repo: Repo, readme: str, releases: int, readme_truncated:
         f"<readme>\n{readme or '(no README)'}\n</readme>\n"
         "</repo_data>\n\n"
         "Assess this repository using the schema. "
-        "Все текстовые поля пиши на русском языке."
+        f"{_language_directive(lang)}"
     )
 
 
 def triage_repo(llm, repo: Repo, readme: str, *, releases: int, readme_truncated: bool,
-                hidden_chars: int) -> Tuple[Triage, Usage]:
+                hidden_chars: int, lang: str = "en") -> Tuple[Triage, Usage]:
     data, usage = llm.complete_json(
         SYSTEM_PROMPT,
-        build_user_message(repo, readme, releases, readme_truncated, hidden_chars),
+        build_user_message(repo, readme, releases, readme_truncated, hidden_chars, lang),
         _SCHEMA,
         effort="medium",
         max_tokens=8000,

@@ -1,6 +1,12 @@
 # ghscout
 
-[![ci](https://github.com/4NARCHIS7/ghscout/actions/workflows/ci.yml/badge.svg)](https://github.com/4NARCHIS7/ghscout/actions/workflows/ci.yml)
+[![ci](https://github.com/alecssdeveloper1/ghscout/actions/workflows/ci.yml/badge.svg)](https://github.com/alecssdeveloper1/ghscout/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Provider](https://img.shields.io/badge/LLM-Claud%2FGemini%2FGrok-7B61FF)](#)
+[![License](https://img.shields.io/badge/License-MIT-22C55E)](./LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/alecssdeveloper1/ghscout?style=social)](https://github.com/alecssdeveloper1/ghscout)
+
+![typing](https://readme-typing-svg.herokuapp.com?font=Fira+Code&duration=2800&pause=600&color=7B61FF&width=760&lines=Discover+real+GitHub+ideas%2C+skip+spam;Score+projects+with+Claude%2C+Gemini%2C+or+Grok;Build+a+clean+digest+for+your+next+pet+project)
 
 Каждый день на GitHub появляются тысячи «трендовых» репозиториев, и почти половина из них — мусор: приманки со стилерами, накрученные звёзды, копии одного и того же под десятками аккаунтов. ghscout отсеивает этот мусор дешёвыми правилами, а оставшееся оценивает через LLM: какую реальную проблему решает проект, как он устроен и стоит ли его пересобрать с нуля как пет-проект.
 
@@ -109,3 +115,14 @@ GitHub-токен лучше сделать fine-grained, с доступом т
 - Оценка воронки: ручная разметка «стоит ли делать» для 50 репозиториев. Сколько хороших проектов этап 1 теряет при пороге 4, и совпадает ли оценка Sonnet с ручной.
 - Message Batches API для ночного прогона (дешевле в 2 раза).
 - Ежедневный запуск через GitHub Actions по cron.
+
+## Contact
+
+- GitHub: [@alecssdeveloper1](https://github.com/alecssdeveloper1)
+- Email: [alecssdeveloper@gmail.com](mailto:alecssdeveloper@gmail.com)
+
+## Donate
+
+If this project helps you save research time, you can support development:
+
+- GitHub Sponsors: [github.com/sponsors/alecssdeveloper1](https://github.com/sponsors/alecssdeveloper1)

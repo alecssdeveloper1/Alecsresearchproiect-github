@@ -83,7 +83,8 @@ def cmd_triage(args, store: Store) -> None:
             readme, truncated, hidden = clean_readme(raw)
             try:
                 result, usage = triage_repo(llm, repo, readme, releases=releases,
-                                            readme_truncated=truncated, hidden_chars=hidden)
+                                            readme_truncated=truncated, hidden_chars=hidden,
+                                            lang=args.lang)
             except LLMError as exc:
                 print(f"  fail {repo.full_name}: {exc}", file=sys.stderr)
                 failed += 1
@@ -102,7 +103,7 @@ def cmd_triage(args, store: Store) -> None:
 def cmd_report(args, store: Store) -> None:
     from .report import render
 
-    text = render(list(store.triaged()), store.counts(), top=args.top)
+    text = render(list(store.triaged()), store.counts(), top=args.top, lang=args.lang)
     if args.out == "-":
         print(text)
     else:
@@ -238,6 +239,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--db", default="ghscout.db", help="SQLite file (default: ghscout.db)")
     p.add_argument("--provider", choices=["auto", "claude", "gemini", "grok"], default="auto",
                    help="LLM provider; auto picks the one whose key is set")
+    p.add_argument("--lang", choices=["en", "ro"], default="en",
+                   help="output language for triage/report text")
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_fetch(sp):
