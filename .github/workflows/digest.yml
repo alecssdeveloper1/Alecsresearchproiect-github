@@ -1,0 +1,95 @@
+name: daily-digest
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "LLM provider (auto|claude|gemini|grok)"
+        required: false
+        default: "auto"
+      lang:
+        description: "Digest language (en|ro)"
+        required: false
+        default: "ro"
+  schedule:
+    - cron: "15 6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-notify:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN_PUBLIC_READ }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+      PROVIDER: ${{ github.event.inputs.provider || 'auto' }}
+      LANG: ${{ github.event.inputs.lang || 'ro' }}
+      DAYS: "30"
+      MIN_STARS: "50"
+      MAX_REPOS: "250"
+      MAX_BATCHES: "2"
+      TRIAGE_LIMIT: "12"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ghscout
+        run: pip install -e ".[gemini]"
+
+      - name: Build digest
+        run: |
+          mkdir -p out
+          ghscout \
+            --db out/ghscout-ci.db \
+            --provider "${PROVIDER}" \
+            --lang "${LANG}" \
+            run \
+            --days "${DAYS}" \
+            --min-stars "${MIN_STARS}" \
+            --max "${MAX_REPOS}" \
+            --max-batches "${MAX_BATCHES}" \
+            --limit "${TRIAGE_LIMIT}" \
+            --out out/digest.md
+
+      - name: Upload digest artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghscout-digest-${{ github.run_number }}
+          path: |
+            out/digest.md
+            out/ghscout-ci.db
+
+      - name: Notify on Telegram
+        if: ${{ secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != '' }}
+        run: |
+          curl -sS -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
+            -d "chat_id=${{ secrets.TELEGRAM_CHAT_ID }}" \
+            --data-urlencode "text=ghscout digest ready (${LANG}). Run #${{ github.run_number }}: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          curl -sS -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendDocument" \
+            -F "chat_id=${{ secrets.TELEGRAM_CHAT_ID }}" \
+            -F "caption=ghscout digest (${LANG})" \
+            -F "document=@out/digest.md"
+
+      - name: Notify by email
+        if: ${{ secrets.SMTP_CONNECTION_URL != '' && secrets.MAIL_TO != '' }}
+        uses: dawidd6/action-send-mail@v3
+        with:
+          connection_url: ${{ secrets.SMTP_CONNECTION_URL }}
+          to: ${{ secrets.MAIL_TO }}
+          from: ${{ secrets.MAIL_FROM || 'ghscout@localhost' }}
+          subject: "ghscout digest #${{ github.run_number }} (${{ env.LANG }})"
+          body: |
+            Your ghscout digest is ready.
+
+            Repository: ${{ github.repository }}
+            Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          attachments: out/digest.md

@@ -80,6 +80,31 @@ Language examples:
 .venv/bin/ghscout --lang ro report --out digest-ro.md
 ```
 
+### GitHub Automation (Daily + Telegram/Email)
+
+Workflow file: `.github/workflows/digest.yml`
+
+- Runs daily via GitHub Actions (and manually from **Actions -> daily-digest -> Run workflow**)
+- Generates `out/digest.md`
+- Uploads digest as workflow artifact
+- Optionally sends digest to Telegram and/or email
+
+Required repository secrets:
+
+- `XAI_API_KEY` (or `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`)
+- `GITHUB_TOKEN_PUBLIC_READ` (optional but recommended for higher GitHub API rate limit)
+
+Telegram (optional):
+
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`
+
+Email (optional):
+
+- `SMTP_CONNECTION_URL` (example: `smtp://user:pass@smtp.gmail.com:587`)
+- `MAIL_TO`
+- `MAIL_FROM` (optional)
+
 ---
 
 ## Romana
