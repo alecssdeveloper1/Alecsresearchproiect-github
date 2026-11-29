@@ -1,10 +1,10 @@
 ﻿# ghscout by alecssdeveloper1
 
-[![ci](https://github.com/alecssdeveloper1/ghscout/actions/workflows/ci.yml/badge.svg)](https://github.com/alecssdeveloper1/ghscout/actions/workflows/ci.yml)
+[![ci](https://github.com/alecssdeveloper1/Alecsresearchproiect-github/actions/workflows/ci.yml/badge.svg)](https://github.com/alecssdeveloper1/Alecsresearchproiect-github/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Provider](https://img.shields.io/badge/LLM-Claude%2FGemini%2FGrok-7B61FF)](#)
 [![License](https://img.shields.io/badge/License-MIT-22C55E)](./LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/alecssdeveloper1/ghscout?style=social)](https://github.com/alecssdeveloper1/ghscout)
+[![GitHub stars](https://img.shields.io/github/stars/alecssdeveloper1/Alecsresearchproiect-github?style=social)](https://github.com/alecssdeveloper1/Alecsresearchproiect-github)
 
 ![typing](https://readme-typing-svg.herokuapp.com?font=Fira+Code&duration=2800&pause=600&color=7B61FF&width=900&lines=Discover+real+GitHub+ideas%2C+skip+spam;Score+projects+with+Claude%2C+Gemini%2C+or+Grok;Build+a+clean+digest+for+your+next+pet+project)
 
@@ -188,3 +188,4 @@ If this project helps you, you can support development:
 [![Wise](https://img.shields.io/badge/Wise-Donează-9FE870?style=for-the-badge&logo=wise&logoColor=black)](https://wise.com/pay/me/alexandrup104)
 - [![Revolut](https://img.shields.io/badge/Revolut-Donează-0075EB?style=for-the-badge&logo=revolut&logoColor=white)](https://revolut.me/alecss12)
 - GitHub Sponsors: [github.com/sponsors/alecssdeveloper1](https://github.com/sponsors/alecssdeveloper1)
+
