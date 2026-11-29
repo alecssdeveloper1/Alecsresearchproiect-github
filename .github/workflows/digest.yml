@@ -86,6 +86,7 @@ jobs:
 
       - name: Notify by email
         if: ${{ env.SMTP_CONNECTION_URL != '' && env.MAIL_TO != '' }}
+        continue-on-error: true
         uses: dawidd6/action-send-mail@v3
         with:
           connection_url: ${{ env.SMTP_CONNECTION_URL }}
