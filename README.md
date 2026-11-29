@@ -1,4 +1,4 @@
-﻿# ghscout by alecssdeveloper1
+﻿# Alecsresearchproiect github
 
 [![ci](https://github.com/alecssdeveloper1/Alecsresearchproiect-github/actions/workflows/ci.yml/badge.svg)](https://github.com/alecssdeveloper1/Alecsresearchproiect-github/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
