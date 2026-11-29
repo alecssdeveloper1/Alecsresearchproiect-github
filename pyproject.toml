@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ghscout"
+version = "0.2.0"
+description = "Finds fresh, non-spam GitHub projects that solve a real problem and summarizes them with Claude, Gemini, or Grok."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+# Exact pins: this tool handles untrusted input and API keys, so dependency
+# upgrades should be deliberate, not automatic.
+dependencies = [
+    "anthropic==0.125.0",
+    "httpx==0.28.1",
+    "pydantic==2.13.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.4.2"]
+# Second LLM provider (Gemini). Kept optional to keep the default install small.
+gemini = ["google-genai==1.47.0"]
+
+[project.scripts]
+ghscout = "ghscout.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

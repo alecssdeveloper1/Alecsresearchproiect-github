@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+# Least privilege: the workflow only needs to read the code.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev,gemini]"
+      # Tests never call GitHub, Anthropic or Google: all are mocked, no secrets needed.
+      - run: pytest -q
+
+  # Python 3.9 is past end of life and no longer offered by setup-python on
+  # current Ubuntu runners, but it is the system Python on macOS, so it is
+  # still tested here, inside the official python:3.9 image.
+  test-py39:
+    runs-on: ubuntu-latest
+    container: python:3.9-slim
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install -e ".[dev,gemini]"
+      - run: pytest -q
