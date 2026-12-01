@@ -84,10 +84,11 @@ Language examples:
 
 Workflow file: `.github/workflows/digest.yml`
 
-- Runs daily via GitHub Actions (and manually from **Actions -> daily-digest -> Run workflow**)
+- Runs every morning via GitHub Actions (multiple cron slots ~07:00–10:00 RO) + manual **Actions → daily-digest → Run workflow**
+- Same-day dedupe: if digest already succeeded today (Europe/Bucharest), later slots skip
 - Generates `out/digest.md`
 - Uploads digest as workflow artifact
-- Optionally sends digest to Telegram and/or email
+- Sends digest to Telegram and/or email when secrets are set
 
 Required repository secrets:
 

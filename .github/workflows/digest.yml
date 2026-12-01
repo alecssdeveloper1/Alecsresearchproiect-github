@@ -12,17 +12,25 @@ on:
         required: false
         default: "ro"
   schedule:
-    # GitHub cron uses UTC. 05:00 UTC = 07:00 Romania in standard time (UTC+2).
-    - cron: "0 5 * * *"
+    # GitHub cron is UTC and often delayed/skipped. Multiple morning slots
+    # for Romania (UTC+2 winter / UTC+3 summer), with same-day dedupe below.
+    - cron: "0 5 * * *"   # ~07:00 RO winter
+    - cron: "0 6 * * *"   # ~08:00 RO winter
+    - cron: "0 7 * * *"   # ~09:00 RO winter
+    - cron: "0 8 * * *"   # ~10:00 RO winter / last chance
+
+concurrency:
+  group: daily-digest-${{ github.repository }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build-and-notify:
     runs-on: ubuntu-latest
     env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN_PUBLIC_READ }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
@@ -40,18 +48,59 @@ jobs:
       MAX_BATCHES: "2"
       TRIAGE_LIMIT: "12"
     steps:
+      - name: Skip if already sent today (Europe/Bucharest)
+        id: guard
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TODAY_RO=$(TZ=Europe/Bucharest date +%F)
+          echo "Today (Europe/Bucharest): $TODAY_RO"
+          mapfile -t rows < <(
+            gh api "repos/${{ github.repository }}/actions/workflows/digest.yml/runs?per_page=30" \
+              --jq '.workflow_runs[] | select(.conclusion=="success") | select(.event=="schedule" or .event=="workflow_dispatch") | "\(.id) \(.created_at)"'
+          )
+          already=false
+          for row in "${rows[@]:-}"; do
+            [ -z "${row:-}" ] && continue
+            id=${row%% *}
+            created=${row#* }
+            [ "$id" = "${{ github.run_id }}" ] && continue
+            day=$(TZ=Europe/Bucharest date -d "$created" +%F)
+            if [ "$day" = "$TODAY_RO" ]; then
+              echo "Found prior successful run #$id on $day"
+              already=true
+              break
+            fi
+          done
+          if [ "$already" = true ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Digest already sent today — skipping this schedule slot."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "No prior digest today — continuing."
+          fi
+
       - uses: actions/checkout@v4
+        if: ${{ github.event_name != 'schedule' || steps.guard.outputs.skip != 'true' }}
         with:
           persist-credentials: false
 
       - uses: actions/setup-python@v5
+        if: ${{ github.event_name != 'schedule' || steps.guard.outputs.skip != 'true' }}
         with:
           python-version: "3.12"
 
       - name: Install ghscout
+        if: ${{ github.event_name != 'schedule' || steps.guard.outputs.skip != 'true' }}
         run: pip install -e ".[gemini]"
 
       - name: Build digest
+        if: ${{ github.event_name != 'schedule' || steps.guard.outputs.skip != 'true' }}
+        env:
+          # Optional fine-grained token for higher GitHub Search rate limits.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN_PUBLIC_READ }}
         run: |
           mkdir -p out
           ghscout \
@@ -67,6 +116,7 @@ jobs:
             --out out/digest.md
 
       - name: Upload digest artifact
+        if: ${{ github.event_name != 'schedule' || steps.guard.outputs.skip != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: ghscout-digest-${{ github.run_number }}
@@ -75,27 +125,27 @@ jobs:
             out/ghscout-ci.db
 
       - name: Notify on Telegram
-        if: ${{ env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != '' }}
+        if: ${{ (github.event_name != 'schedule' || steps.guard.outputs.skip != 'true') && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != '' }}
         run: |
           curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             -d "chat_id=${TELEGRAM_CHAT_ID}" \
-            --data-urlencode "text=ghscout digest ready (${LANG}). Run #${{ github.run_number }}: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            --data-urlencode "text=Alecsresearchproiect digest gata (${LANG}). Run #${{ github.run_number }}: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
             -F "chat_id=${TELEGRAM_CHAT_ID}" \
-            -F "caption=ghscout digest (${LANG})" \
+            -F "caption=Alecsresearchproiect digest (${LANG})" \
             -F "document=@out/digest.md"
 
       - name: Notify by email
-        if: ${{ env.SMTP_CONNECTION_URL != '' && env.MAIL_TO != '' }}
+        if: ${{ (github.event_name != 'schedule' || steps.guard.outputs.skip != 'true') && env.SMTP_CONNECTION_URL != '' && env.MAIL_TO != '' }}
         continue-on-error: true
         uses: dawidd6/action-send-mail@v3
         with:
           connection_url: ${{ env.SMTP_CONNECTION_URL }}
           to: ${{ env.MAIL_TO }}
           from: ${{ env.MAIL_FROM || 'ghscout@localhost' }}
-          subject: "ghscout digest #${{ github.run_number }} (${{ env.LANG }})"
+          subject: "Alecsresearchproiect digest #${{ github.run_number }} (${{ env.LANG }})"
           body: |
-            Your ghscout digest is ready.
+            Digestul zilnic este gata.
 
             Repository: ${{ github.repository }}
             Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
