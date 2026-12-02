@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       provider:
-        description: "LLM provider (auto|claude|gemini|grok)"
+        description: "LLM provider (auto|claude|gemini|grok|deepseek)"
         required: false
-        default: "auto"
+        default: "deepseek"
       lang:
         description: "Digest language (en|ro)"
         required: false
@@ -35,12 +35,13 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
       XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       SMTP_CONNECTION_URL: ${{ secrets.SMTP_CONNECTION_URL }}
       MAIL_TO: ${{ secrets.MAIL_TO }}
       MAIL_FROM: ${{ secrets.MAIL_FROM }}
-      PROVIDER: ${{ github.event.inputs.provider || 'auto' }}
+      PROVIDER: ${{ github.event.inputs.provider || 'deepseek' }}
       LANG: ${{ github.event.inputs.lang || 'ro' }}
       DAYS: "30"
       MIN_STARS: "50"
@@ -102,6 +103,7 @@ jobs:
           # Optional fine-grained token for higher GitHub Search rate limits.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN_PUBLIC_READ }}
         run: |
+          set -o pipefail
           mkdir -p out
           ghscout \
             --db out/ghscout-ci.db \
@@ -113,16 +115,34 @@ jobs:
             --max "${MAX_REPOS}" \
             --max-batches "${MAX_BATCHES}" \
             --limit "${TRIAGE_LIMIT}" \
-            --out out/digest.md
+            --out out/digest.md 2>&1 | tee out/run.log
+          # An empty digest (LLM out of credits, API down) must fail the run so
+          # the same-day dedupe lets a later morning slot retry.
+          if ! grep -Eq 'done: [1-9][0-9]* triaged' out/run.log; then
+            echo "::error::No repos were triaged; not sending an empty digest."
+            exit 1
+          fi
 
       - name: Upload digest artifact
-        if: ${{ github.event_name != 'schedule' || steps.guard.outputs.skip != 'true' }}
+        if: ${{ always() && (github.event_name != 'schedule' || steps.guard.outputs.skip != 'true') }}
         uses: actions/upload-artifact@v4
         with:
           name: ghscout-digest-${{ github.run_number }}
+          if-no-files-found: ignore
           path: |
             out/digest.md
+            out/run.log
             out/ghscout-ci.db
+
+      - name: Alert on Telegram if the digest failed
+        if: ${{ failure() && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != '' }}
+        run: |
+          reason=$(grep -E 'error|failed|credits' out/run.log 2>/dev/null | tail -n 3 || true)
+          curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=⚠️ Alecsresearchproiect: digestul de azi a eșuat (provider ${PROVIDER}). Se reîncearcă la următorul slot de dimineață.
+          ${reason}
+          ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
       - name: Notify on Telegram
         if: ${{ (github.event_name != 'schedule' || steps.guard.outputs.skip != 'true') && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != '' }}

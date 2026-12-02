@@ -1,4 +1,4 @@
-﻿# Alecsresearchproiect github
+# Alecsresearchproiect github
 
 [![ci](https://github.com/alecssdeveloper1/Alecsresearchproiect-github/actions/workflows/ci.yml/badge.svg)](https://github.com/alecssdeveloper1/Alecsresearchproiect-github/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -55,6 +55,7 @@ Supported keys in `.env`:
 - `GEMINI_API_KEY`
 - `GOOGLE_API_KEY`
 - `XAI_API_KEY`
+- `DEEPSEEK_API_KEY` (recommended: cheapest / recomandat: cel mai ieftin)
 
 ### Usage
 
@@ -71,6 +72,7 @@ Provider examples:
 ```bash
 .venv/bin/ghscout --provider grok screen
 .venv/bin/ghscout --provider grok triage --limit 20
+.venv/bin/ghscout --provider deepseek run
 ```
 
 Language examples:
@@ -86,13 +88,14 @@ Workflow file: `.github/workflows/digest.yml`
 
 - Runs every morning via GitHub Actions (multiple cron slots ~07:00–10:00 RO) + manual **Actions → daily-digest → Run workflow**
 - Same-day dedupe: if digest already succeeded today (Europe/Bucharest), later slots skip
+- An empty digest (LLM out of credits / API down) fails the run, sends a Telegram alert, and a later slot retries
 - Generates `out/digest.md`
 - Uploads digest as workflow artifact
 - Sends digest to Telegram and/or email when secrets are set
 
 Required repository secrets:
 
-- `XAI_API_KEY` (or `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`)
+- `DEEPSEEK_API_KEY` (default provider in CI; or `XAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`)
 - `GITHUB_TOKEN_PUBLIC_READ` (optional but recommended for higher GitHub API rate limit)
 
 Telegram (optional):
@@ -148,6 +151,7 @@ Chei suportate in `.env`:
 - `GEMINI_API_KEY`
 - `GOOGLE_API_KEY`
 - `XAI_API_KEY`
+- `DEEPSEEK_API_KEY` (recommended: cheapest / recomandat: cel mai ieftin)
 
 ### Utilizare
 
@@ -164,6 +168,7 @@ Exemple provider:
 ```bash
 .venv/bin/ghscout --provider grok screen
 .venv/bin/ghscout --provider grok triage --limit 20
+.venv/bin/ghscout --provider deepseek run
 ```
 
 Exemple limba output:

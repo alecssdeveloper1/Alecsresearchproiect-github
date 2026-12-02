@@ -20,6 +20,7 @@ LABELS = ("junk", "grey", "ok")
 # settings) could redirect API keys or change behavior, so it is ignored.
 ENV_KEYS = frozenset({
     "GITHUB_TOKEN", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY",
+    "DEEPSEEK_API_KEY",
 })
 
 
@@ -150,7 +151,7 @@ def _cost(u: Usage, model: str = "") -> str:
 
     tokens = f"{u.input_tokens:,} input + {u.output_tokens:,} output tokens"
     if model and model not in PRICES:
-        return f"{tokens} (no price on file for {model}; free tier costs nothing)"
+        return f"{tokens} (no price on file for {model})"
     return f"{tokens}, about ${u.cost_usd:.3f}"
 
 
@@ -237,7 +238,8 @@ def positive_int(text: str) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ghscout", description=__doc__)
     p.add_argument("--db", default="ghscout.db", help="SQLite file (default: ghscout.db)")
-    p.add_argument("--provider", choices=["auto", "claude", "gemini", "grok"], default="auto",
+    p.add_argument("--provider", choices=["auto", "claude", "gemini", "grok", "deepseek"],
+                   default="auto",
                    help="LLM provider; auto picks the one whose key is set")
     p.add_argument("--lang", choices=["en", "ro"], default="en",
                    help="output language for triage/report text")
@@ -250,14 +252,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     def add_screen(sp):
         sp.add_argument("--screen-model", default=None,
-                        help="default: haiku / gemini-flash-lite / grok-fast")
+                        help="default: haiku / gemini-flash-lite / grok-fast / deepseek-flash")
         sp.add_argument("--batch", type=positive_int, default=100, help="repos per request")
         sp.add_argument("--max-batches", type=positive_int, default=10, help="cost cap")
 
     def add_triage(sp):
         sp.add_argument("--limit", type=positive_int, default=20, help="max LLM calls (cost cap)")
         sp.add_argument("--model", default=None,
-                        help="default: sonnet / gemini-flash-lite / grok-fast")
+                        help="default: sonnet / gemini-flash-lite / grok-fast / deepseek-flash")
         sp.add_argument("--min-score", type=int, choices=range(1, 6), default=4,
                         help="only triage repos the prescreen scored at least this")
 

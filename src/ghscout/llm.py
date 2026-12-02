@@ -37,11 +37,11 @@ DEFAULTS = {
     # gemini-3.5-flash-lite answered reliably in testing (November 2026).
     "gemini": ("gemini-3.5-flash-lite", "gemini-3.5-flash-lite"),
     "grok": ("grok-4.20-0309-non-reasoning", "grok-4.20-0309-non-reasoning"),
+    "deepseek": ("deepseek-flash", "deepseek-flash"),
 }
 
 GEMINI_TIMEOUT_MS = 120_000
-XAI_API_URL = "https://api.x.ai/v1/chat/completions"
-XAI_TIMEOUT_S = 120.0
+OPENAI_COMPAT_TIMEOUT_S = 120.0
 # xAI reports cost as integer ticks; 1 USD = 10_000_000_000 ticks.
 XAI_USD_TICKS = 10_000_000_000
 
@@ -78,6 +78,8 @@ class Usage:
 def detect_provider() -> str:
     if os.environ.get("ANTHROPIC_API_KEY"):
         return "claude"
+    if os.environ.get("DEEPSEEK_API_KEY"):
+        return "deepseek"
     if os.environ.get("XAI_API_KEY"):
         return "grok"
     if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
@@ -92,6 +94,8 @@ def make_llm(provider: str, model: str, *, client=None, sleep=time.sleep):
         return GeminiLLM(model, client=client, sleep=sleep)
     if provider == "grok":
         return GrokLLM(model, client=client, sleep=sleep)
+    if provider == "deepseek":
+        return DeepSeekLLM(model, client=client, sleep=sleep)
     raise ValueError(f"unknown provider: {provider}")
 
 
@@ -309,23 +313,26 @@ def gemini_schema(schema: dict) -> dict:
     return schema
 
 
-# -- Grok (xAI OpenAI-compatible Chat Completions) ---------------------------
+# -- OpenAI-compatible Chat Completions (Grok, DeepSeek) ----------------------
 
 
-class GrokLLM:
-    """Grok via xAI's OpenAI-compatible HTTP API. No tools; JSON schema only."""
+class _OpenAICompatLLM:
+    """A vendor's OpenAI-compatible HTTP API. No tools; JSON schema only."""
 
-    provider = "grok"
+    provider = ""
+    vendor = ""
+    api_url = ""
+    key_env = ""
     requests_per_minute = 60
 
     def __init__(self, model: str, *, client=None, sleep=time.sleep, api_key: Optional[str] = None):
         self.model = model
         self._sleep = sleep
         self._last = 0.0
-        self.api_key = api_key or os.environ.get("XAI_API_KEY") or ""
+        self.api_key = api_key or os.environ.get(self.key_env) or ""
         if not self.api_key and client is None:
-            raise LLMError("no xAI credentials: set XAI_API_KEY", fatal=True)
-        self.client = client or httpx.Client(timeout=XAI_TIMEOUT_S)
+            raise LLMError(f"no {self.vendor} credentials: set {self.key_env}", fatal=True)
+        self.client = client or httpx.Client(timeout=OPENAI_COMPAT_TIMEOUT_S)
 
     def _pace(self) -> None:
         interval = 60.0 / self.requests_per_minute
@@ -336,7 +343,7 @@ class GrokLLM:
 
     def complete_json(self, system: str, user: str, schema: dict, *, effort: str,
                       max_tokens: int) -> Tuple[dict, Usage]:
-        del effort  # xAI chat completions have no Claude-style effort knob
+        del effort  # chat completions have no Claude-style effort knob
         payload = {
             "model": self.model,
             "messages": [
@@ -362,34 +369,37 @@ class GrokLLM:
         for attempt in range(3):
             self._pace()
             try:
-                response = self.client.post(XAI_API_URL, headers=headers, json=payload)
+                response = self.client.post(self.api_url, headers=headers, json=payload)
             except httpx.TransportError as exc:
                 if attempt < 2:
                     self._sleep(5 * (attempt + 1))
                     continue
-                raise LLMError("cannot reach the xAI API", fatal=True) from exc
+                raise LLMError(f"cannot reach the {self.vendor} API", fatal=True) from exc
             if response.status_code == 429 and attempt < 2:
                 self._sleep(30)
                 continue
             if response.status_code in (401, 403):
-                raise LLMError("xAI rejected the key; check XAI_API_KEY", fatal=True)
+                raise LLMError(f"{self.vendor} rejected the key; check {self.key_env}", fatal=True)
+            if response.status_code == 402:
+                raise LLMError(f"{self.vendor} account is out of credits", fatal=True)
             if response.status_code == 404:
-                raise LLMError(f"xAI has no model {self.model!r}", fatal=True)
+                raise LLMError(f"{self.vendor} has no model {self.model!r}", fatal=True)
             if response.status_code == 429:
-                raise LLMError("xAI rate limit hit; try again later", fatal=True)
+                raise LLMError(f"{self.vendor} rate limit hit; try again later", fatal=True)
             if response.status_code >= 500 and attempt < 2:
                 self._sleep(10 * (attempt + 1))
                 continue
             if response.status_code >= 400:
-                detail = _xai_error_message(response)
-                raise LLMError(f"xAI rejected the request: HTTP {response.status_code}: {detail}")
+                detail = _openai_error_message(response)
+                raise LLMError(f"{self.vendor} rejected the request: "
+                               f"HTTP {response.status_code}: {detail}")
             try:
                 data = response.json()
             except json.JSONDecodeError as exc:
-                raise LLMError("xAI returned invalid JSON envelope") from exc
+                raise LLMError(f"{self.vendor} returned invalid JSON envelope") from exc
             break
         if data is None:
-            raise LLMError("xAI request failed after retries", fatal=True)
+            raise LLMError(f"{self.vendor} request failed after retries", fatal=True)
 
         usage_raw = data.get("usage") or {}
         in_tok = int(usage_raw.get("prompt_tokens") or 0)
@@ -402,11 +412,11 @@ class GrokLLM:
 
         choices = data.get("choices") or []
         if not choices:
-            raise LLMError("xAI returned no choices")
+            raise LLMError(f"{self.vendor} returned no choices")
         choice = choices[0]
         finish = choice.get("finish_reason") or ""
         if finish == "content_filter":
-            raise LLMError("xAI blocked the response")
+            raise LLMError(f"{self.vendor} blocked the response")
         if finish == "length":
             raise LLMError("model output was cut off")
         message = choice.get("message") or {}
@@ -418,7 +428,21 @@ class GrokLLM:
         return _json_from(message.get("content")), usage
 
 
-def _xai_error_message(response: httpx.Response) -> str:
+class GrokLLM(_OpenAICompatLLM):
+    provider = "grok"
+    vendor = "xAI"
+    api_url = "https://api.x.ai/v1/chat/completions"
+    key_env = "XAI_API_KEY"
+
+
+class DeepSeekLLM(_OpenAICompatLLM):
+    provider = "deepseek"
+    vendor = "DeepSeek"
+    api_url = "https://api.deepseek.com/chat/completions"
+    key_env = "DEEPSEEK_API_KEY"
+
+
+def _openai_error_message(response: httpx.Response) -> str:
     try:
         body = response.json()
     except json.JSONDecodeError:

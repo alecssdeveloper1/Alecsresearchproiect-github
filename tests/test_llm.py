@@ -8,7 +8,7 @@ import pytest
 
 from ghscout.cli import load_env_file
 from ghscout.llm import (
-    ClaudeLLM, GeminiLLM, GrokLLM, LLMError, Usage, detect_provider, gemini_schema,
+    ClaudeLLM, DeepSeekLLM, GeminiLLM, GrokLLM, LLMError, Usage, detect_provider, gemini_schema,
 )
 
 SCHEMA = {
@@ -175,12 +175,15 @@ def test_gemini_schema_drops_unsupported_keywords_without_touching_the_original(
 # -- provider choice and .env loading ------------------------------------------
 
 def test_detect_provider(monkeypatch):
-    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY"):
+    for k in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY",
+              "DEEPSEEK_API_KEY"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "g")
     assert detect_provider() == "gemini"
     monkeypatch.setenv("XAI_API_KEY", "x")
     assert detect_provider() == "grok"
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "d")
+    assert detect_provider() == "deepseek"
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
     assert detect_provider() == "claude"
 
@@ -188,7 +191,7 @@ def test_detect_provider(monkeypatch):
 # -- Grok / xAI: mocked OpenAI-compatible HTTP ---------------------------------
 
 def grok(reply_text, *, status=200, finish="stop", usage=None, refusal=None,
-         tool_calls=None, body_error=None):
+         tool_calls=None, body_error=None, cls=GrokLLM, model="grok-4.20-0309-non-reasoning"):
     sent = {}
 
     def handler(request):
@@ -217,8 +220,7 @@ def grok(reply_text, *, status=200, finish="stop", usage=None, refusal=None,
         })
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    llm = GrokLLM("grok-4.20-0309-non-reasoning", client=client, api_key="test-key",
-                  sleep=lambda _: None)
+    llm = cls(model, client=client, api_key="test-key", sleep=lambda _: None)
     return llm, sent
 
 
@@ -262,6 +264,32 @@ def test_grok_without_a_key_fails_cleanly(monkeypatch):
     with pytest.raises(LLMError) as exc:
         GrokLLM("grok-4.20-0309-non-reasoning")
     assert exc.value.fatal
+
+
+def test_deepseek_uses_its_endpoint_and_json_schema():
+    llm, sent = grok('{"n": 2, "s": "y"}', cls=DeepSeekLLM, model="deepseek-flash",
+                     usage={"prompt_tokens": 10, "completion_tokens": 5})
+    data, usage = llm.complete_json("sys", "user", SCHEMA, effort="low", max_tokens=100)
+    assert data == {"n": 2, "s": "y"}
+    assert sent["url"] == "https://api.deepseek.com/chat/completions"
+    assert sent["body"]["model"] == "deepseek-flash"
+    assert sent["body"]["response_format"]["type"] == "json_schema"
+    assert "tools" not in sent["body"]
+    assert (usage.input_tokens, usage.output_tokens) == (10, 5)
+
+
+def test_out_of_credits_is_fatal():
+    llm, _ = grok("", status=402, cls=DeepSeekLLM, model="deepseek-flash")
+    with pytest.raises(LLMError) as exc:
+        llm.complete_json("s", "u", SCHEMA, effort="low", max_tokens=10)
+    assert exc.value.fatal and "out of credits" in str(exc.value)
+
+
+def test_deepseek_without_a_key_fails_cleanly(monkeypatch):
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    with pytest.raises(LLMError) as exc:
+        DeepSeekLLM("deepseek-flash")
+    assert exc.value.fatal and "DEEPSEEK_API_KEY" in str(exc.value)
 
 
 def test_env_file_is_loaded_without_overriding(tmp_path, monkeypatch):
