@@ -278,6 +278,24 @@ def test_deepseek_uses_its_endpoint_and_json_schema():
     assert (usage.input_tokens, usage.output_tokens) == (10, 5)
 
 
+def test_blank_json_reply_is_retried():
+    replies = iter(["\n\n", '{"n": 3, "s": "z"}'])
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": next(replies)}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+        })
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    llm = DeepSeekLLM("deepseek-flash", client=client, api_key="k", sleep=lambda _: None)
+    data, _ = llm.complete_json("s", "u", SCHEMA, effort="low", max_tokens=10)
+    assert data == {"n": 3, "s": "z"}
+    assert len(calls) == 2
+
+
 def test_out_of_credits_is_fatal():
     llm, _ = grok("", status=402, cls=DeepSeekLLM, model="deepseek-flash")
     with pytest.raises(LLMError) as exc:

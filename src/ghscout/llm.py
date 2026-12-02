@@ -100,7 +100,7 @@ def make_llm(provider: str, model: str, *, client=None, sleep=time.sleep):
 
 
 def _json_from(text: Optional[str]) -> dict:
-    if not text:
+    if not text or not text.strip():
         raise LLMError("model returned no text")
     try:
         data = json.loads(text)
@@ -344,6 +344,19 @@ class _OpenAICompatLLM:
     def complete_json(self, system: str, user: str, schema: dict, *, effort: str,
                       max_tokens: int) -> Tuple[dict, Usage]:
         del effort  # chat completions have no Claude-style effort knob
+        # JSON mode occasionally returns blank content; a fresh attempt usually works.
+        for attempt in range(3):
+            try:
+                return self._complete_once(system, user, schema, max_tokens)
+            except LLMError as exc:
+                blank = str(exc).startswith(("model returned no text",
+                                             "model returned invalid JSON"))
+                if exc.fatal or not blank or attempt == 2:
+                    raise
+        raise AssertionError("unreachable")
+
+    def _complete_once(self, system: str, user: str, schema: dict,
+                       max_tokens: int) -> Tuple[dict, Usage]:
         payload = {
             "model": self.model,
             "messages": [
